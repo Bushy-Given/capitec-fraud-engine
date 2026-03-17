@@ -1,0 +1,253 @@
+### ─── Transactions ────────────────────────────────────────────────────────────
+
+### Submit a clean transaction (should NOT be flagged)
+# @name submitClean
+POST {{baseUrl}}/api/v1/transactions
+Content-Type: application/json
+
+{
+  "reference": "TXN-CLEAN-001",
+  "customerId": "CUST-98765",
+  "accountNumber": "4055123456",
+  "amount": 450.00,
+  "currency": "ZAR",
+  "merchantId": "MERCH-PNP-001",
+  "merchantName": "Pick n Pay Greenpoint",
+  "merchantCategory": "GROCERY",
+  "transactionType": "DEBIT",
+  "channel": "POS",
+  "countryCode": "ZA",
+  "timestamp": "2026-03-17T14:30:00+02:00"
+}
+
+> {%
+  client.global.set("transactionId", response.body.transaction.id);
+  client.test("Status is 201", function() {
+    client.assert(response.status === 201, "Expected 201 Created");
+  });
+  client.test("Not flagged", function() {
+    client.assert(response.body.flagged === false, "Expected flagged=false");
+  });
+%}
+
+###
+
+### Submit a LARGE AMOUNT transaction (should be flagged — score ≥ 40)
+# @name submitLargeAmount
+POST {{baseUrl}}/api/v1/transactions
+Content-Type: application/json
+
+{
+  "reference": "TXN-LARGE-001",
+  "customerId": "CUST-11111",
+  "accountNumber": "4055111111",
+  "amount": 75000.00,
+  "currency": "ZAR",
+  "merchantId": "MERCH-FNB-001",
+  "merchantName": "FNB Transfer",
+  "merchantCategory": "BANKING",
+  "transactionType": "TRANSFER",
+  "channel": "MOBILE",
+  "countryCode": "ZA",
+  "timestamp": "2026-03-17T10:15:00+02:00"
+}
+
+> {%
+  client.global.set("alertId", response.body.alertId);
+  client.test("Status is 201", function() {
+    client.assert(response.status === 201, "Expected 201 Created");
+  });
+  client.test("Flagged", function() {
+    client.assert(response.body.flagged === true, "Expected flagged=true");
+  });
+  client.test("Alert created", function() {
+    client.assert(response.body.alertId !== null, "Expected alertId to be set");
+  });
+%}
+
+###
+
+### Submit a HIGH RISK MERCHANT transaction (gambling — flagged)
+POST {{baseUrl}}/api/v1/transactions
+Content-Type: application/json
+
+{
+  "reference": "TXN-GAMBLE-001",
+  "customerId": "CUST-22222",
+  "accountNumber": "4055222222",
+  "amount": 500.00,
+  "currency": "ZAR",
+  "merchantId": "CASINO-ONLINE-01",
+  "merchantName": "Lucky Slots ZA",
+  "merchantCategory": "GAMBLING",
+  "transactionType": "DEBIT",
+  "channel": "ONLINE",
+  "countryCode": "ZA",
+  "timestamp": "2026-03-17T16:00:00+02:00"
+}
+
+###
+
+### Submit an UNUSUAL HOURS transaction (02:30am — low score on its own, not flagged alone)
+POST {{baseUrl}}/api/v1/transactions
+Content-Type: application/json
+
+{
+  "reference": "TXN-NIGHT-001",
+  "customerId": "CUST-33333",
+  "accountNumber": "4055333333",
+  "amount": 200.00,
+  "currency": "ZAR",
+  "merchantId": "MERCH-ATM-001",
+  "merchantName": "Capitec ATM",
+  "merchantCategory": "ATM",
+  "transactionType": "DEBIT",
+  "channel": "ATM",
+  "countryCode": "ZA",
+  "timestamp": "2026-03-17T02:30:00+02:00"
+}
+
+###
+
+### Submit an IMPOSSIBLE TRAVEL transaction (ZA → US within 30 min)
+### Step 1: Create a ZA transaction first
+POST {{baseUrl}}/api/v1/transactions
+Content-Type: application/json
+
+{
+  "reference": "TXN-TRAVEL-ZA-001",
+  "customerId": "CUST-44444",
+  "accountNumber": "4055444444",
+  "amount": 300.00,
+  "currency": "ZAR",
+  "merchantId": "MERCH-WOOLIES-001",
+  "merchantName": "Woolworths V&A",
+  "merchantCategory": "RETAIL",
+  "transactionType": "DEBIT",
+  "channel": "POS",
+  "countryCode": "ZA",
+  "timestamp": "2026-03-17T08:00:00+02:00"
+}
+
+###
+
+### Step 2: Same customer, now in the US 30 minutes later (flagged — impossible travel)
+POST {{baseUrl}}/api/v1/transactions
+Content-Type: application/json
+
+{
+  "reference": "TXN-TRAVEL-US-001",
+  "customerId": "CUST-44444",
+  "accountNumber": "4055444444",
+  "amount": 120.00,
+  "currency": "USD",
+  "merchantId": "MERCH-WALMART-001",
+  "merchantName": "Walmart Times Square",
+  "merchantCategory": "RETAIL",
+  "transactionType": "DEBIT",
+  "channel": "POS",
+  "countryCode": "US",
+  "timestamp": "2026-03-17T08:30:00+02:00"
+}
+
+###
+
+### Submit a DUPLICATE transaction (same amount + merchant within 5 min)
+POST {{baseUrl}}/api/v1/transactions
+Content-Type: application/json
+
+{
+  "reference": "TXN-DUP-002",
+  "customerId": "CUST-55555",
+  "accountNumber": "4055555555",
+  "amount": 999.99,
+  "currency": "ZAR",
+  "merchantId": "MERCH-STEAM-001",
+  "merchantName": "Steam Store",
+  "merchantCategory": "DIGITAL_GOODS",
+  "transactionType": "DEBIT",
+  "channel": "ONLINE",
+  "countryCode": "ZA",
+  "timestamp": "2026-03-17T15:00:00+02:00"
+}
+
+###
+
+### Submit a CRYPTO transaction (high-risk merchant category)
+POST {{baseUrl}}/api/v1/transactions
+Content-Type: application/json
+
+{
+  "reference": "TXN-CRYPTO-001",
+  "customerId": "CUST-66666",
+  "accountNumber": "4055666666",
+  "amount": 5000.00,
+  "currency": "ZAR",
+  "merchantId": "LUNO-ZA-001",
+  "merchantName": "Luno Exchange",
+  "merchantCategory": "CRYPTOCURRENCY",
+  "transactionType": "DEBIT",
+  "channel": "ONLINE",
+  "countryCode": "ZA",
+  "ipAddress": "196.25.1.100",
+  "timestamp": "2026-03-17T11:00:00+02:00"
+}
+
+###
+
+### Submit — validation error (missing required fields)
+POST {{baseUrl}}/api/v1/transactions
+Content-Type: application/json
+
+{
+  "customerId": "CUST-99999",
+  "amount": 100.00
+}
+
+###
+
+### Submit — duplicate reference (409 Conflict)
+POST {{baseUrl}}/api/v1/transactions
+Content-Type: application/json
+
+{
+  "reference": "TXN-CLEAN-001",
+  "customerId": "CUST-98765",
+  "accountNumber": "4055123456",
+  "amount": 100.00,
+  "currency": "ZAR",
+  "transactionType": "DEBIT",
+  "channel": "POS",
+  "countryCode": "ZA",
+  "timestamp": "2026-03-17T14:30:00+02:00"
+}
+
+###
+
+### List all transactions (page 0, size 10)
+GET {{baseUrl}}/api/v1/transactions?page=0&size=10&sort=timestamp,desc
+
+###
+
+### Get transaction by ID (set transactionId via submitClean response handler above)
+GET {{baseUrl}}/api/v1/transactions/{{transactionId}}
+
+###
+
+### Get transaction by external reference
+GET {{baseUrl}}/api/v1/transactions/by-reference/TXN-CLEAN-001
+
+###
+
+### List transactions for a specific customer
+GET {{baseUrl}}/api/v1/transactions/customer/CUST-98765?page=0&size=10
+
+###
+
+### Re-run fraud analysis on an existing transaction
+GET {{baseUrl}}/api/v1/transactions/{{transactionId}}/fraud-analysis
+
+###
+
+### Get unknown transaction — 404
+GET {{baseUrl}}/api/v1/transactions/00000000-0000-0000-0000-000000000000

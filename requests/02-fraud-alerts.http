@@ -1,0 +1,115 @@
+### ─── Fraud Alerts ────────────────────────────────────────────────────────────
+###
+### IMPORTANT: requests that use {{alertId}} require it to be set first.
+### Run the request below (or submitLargeAmount in 01-transactions.http)
+### before running any PATCH or GET-by-id requests.
+
+### Step 0: Submit a flagged transaction to populate {{alertId}}
+# @name seedAlert
+POST {{baseUrl}}/api/v1/transactions
+Content-Type: application/json
+
+{
+  "reference": "TXN-SEED-ALERT-001",
+  "customerId": "CUST-SEED-001",
+  "accountNumber": "4055000001",
+  "amount": 99999.00,
+  "currency": "ZAR",
+  "merchantId": "CRYPTO-SEED-01",
+  "merchantName": "CryptoExchange ZA",
+  "merchantCategory": "CRYPTOCURRENCY",
+  "transactionType": "DEBIT",
+  "channel": "ONLINE",
+  "countryCode": "ZA",
+  "timestamp": "2026-03-18T02:00:00+02:00"
+}
+
+> {%
+  if (response.body.alertId) {
+    client.global.set("alertId", response.body.alertId);
+    client.global.set("transactionId", response.body.transaction.id);
+  }
+  client.test("Transaction flagged and alertId set", function() {
+    client.assert(response.body.flagged === true, "Expected flagged=true — check fraud rule thresholds");
+    client.assert(response.body.alertId !== null, "Expected alertId to be populated");
+  });
+%}
+
+###
+
+### List all fraud alerts (newest first)
+GET {{baseUrl}}/api/v1/fraud-alerts?page=0&size=20&sort=createdAt,desc
+
+###
+
+### List OPEN alerts only
+GET {{baseUrl}}/api/v1/fraud-alerts?status=OPEN
+
+###
+
+### List CRITICAL risk level alerts
+GET {{baseUrl}}/api/v1/fraud-alerts?riskLevel=CRITICAL
+
+###
+
+### List OPEN + HIGH risk level (combined filter)
+GET {{baseUrl}}/api/v1/fraud-alerts?status=OPEN&riskLevel=HIGH
+
+###
+
+### Get alert statistics (dashboard overview)
+GET {{baseUrl}}/api/v1/fraud-alerts/statistics
+
+###
+
+### Get a specific fraud alert by ID
+### (populate alertId by running submitLargeAmount in 01-transactions.http first)
+GET {{baseUrl}}/api/v1/fraud-alerts/{{alertId}}
+
+###
+
+### Get all alerts for a customer
+GET {{baseUrl}}/api/v1/fraud-alerts/customer/CUST-11111
+
+###
+
+### Update alert status: OPEN → INVESTIGATING
+### Requires: run "Step 0: Submit a flagged transaction" first to set {{alertId}}
+PATCH {{baseUrl}}/api/v1/fraud-alerts/{{alertId}}/status
+Content-Type: application/json
+
+{
+  "status": "INVESTIGATING",
+  "notes": "Contacted customer — awaiting callback to confirm travel."
+}
+
+###
+
+### Update alert status: INVESTIGATING → RESOLVED (legitimate)
+### Requires: run INVESTIGATING patch first
+PATCH {{baseUrl}}/api/v1/fraud-alerts/{{alertId}}/status
+Content-Type: application/json
+
+{
+  "status": "RESOLVED",
+  "resolvedBy": "analyst@capitecbank.co.za",
+  "notes": "Customer confirmed the transaction. Wire transfer to family member."
+}
+
+###
+
+### Update alert status: OPEN → FALSE_POSITIVE
+### Requires: {{alertId}} set — alternative to the RESOLVED flow above
+PATCH {{baseUrl}}/api/v1/fraud-alerts/{{alertId}}/status
+Content-Type: application/json
+
+{
+  "status": "FALSE_POSITIVE",
+  "resolvedBy": "analyst@capitecbank.co.za",
+  "notes": "Rule triggered incorrectly — customer regularly transacts at high amounts."
+}
+
+###
+
+### Get unknown alert — 404
+GET {{baseUrl}}/api/v1/fraud-alerts/00000000-0000-0000-0000-000000000000

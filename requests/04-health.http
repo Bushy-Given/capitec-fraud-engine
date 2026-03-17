@@ -1,0 +1,24 @@
+### ─── Actuator / Health ──────────────────────────────────────────────────────
+
+### Health check
+GET {{baseUrl}}/actuator/health
+
+###
+
+### Application info
+GET {{baseUrl}}/actuator/info
+
+###
+
+### Metrics list
+GET {{baseUrl}}/actuator/metrics
+
+###
+
+### JVM memory used
+GET {{baseUrl}}/actuator/metrics/jvm.memory.used
+
+###
+
+### HTTP server requests count
+GET {{baseUrl}}/actuator/metrics/http.server.requests

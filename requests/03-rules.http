@@ -1,0 +1,4 @@
+### ─── Rules ───────────────────────────────────────────────────────────────────
+
+### List all registered rules and their enabled/disabled state
+GET {{baseUrl}}/api/v1/rules
